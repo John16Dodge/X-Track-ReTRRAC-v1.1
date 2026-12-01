@@ -574,7 +574,7 @@ table.l1 td select{max-width:160px;min-height:30px;padding:3px 24px 3px 8px;font
 <header class="noprint">
   <div class="logo" onclick="hist=[];nav('home')"><span class="lg">XT</span><b>X-Track</b> <span class="sm mu">For ReTRRAC</span></div>
   <div class="tools">
-    <button id="nvd" onclick="go('dash')">Dashboard</button><button id="nvp" onclick="openList()">Projects</button><button id="nvr" onclick="go('report')">Report</button>
+    <button id="nvd" onclick="go('dash')">Dashboard</button><button id="nvp" onclick="openList()">Projects</button><button id="nvr" onclick="go('report')">Report</button><button id="nvt" onclick="go('team')">Team collaboration</button>
     <details class="menu"><summary aria-label="Theme settings">Appearance</summary><div class="pop">
       <div class="prow"><span>Mode</span><button id="tg" onclick="toggleTheme()" aria-label="Switch dark or light mode">Dark</button></div>
       <div class="prow"><span>Accent</span><span id="dots" style="display:flex;gap:8px"></span></div>
@@ -1140,7 +1140,7 @@ function refreshSb(){const e=document.querySelector('.sb');if(e&&view!=='home')e
 function sbOpen(i){if(view==='report')openR(i);else{view='project';openP(i)}}
 function sbNew(){view='project';newProject()}
 function render(anim){
-  const f={home,project,report,dash}[view];$('#app').innerHTML=view==='home'?f():'<div class="shell">'+sbHTML()+'<div class="pane">'+f()+'</div></div>';document.body.classList.toggle('home',view==='home');$('#nvp').classList.toggle('on',view==='project');$('#nvr').classList.toggle('on',view==='report');$('#nvd').classList.toggle('on',view==='dash');document.querySelectorAll('#dock [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  const f={home,project,report,dash,team}[view];$('#app').innerHTML=view==='home'?f():'<div class="shell">'+sbHTML()+'<div class="pane">'+f()+'</div></div>';document.body.classList.toggle('home',view==='home');$('#nvp').classList.toggle('on',view==='project');$('#nvr').classList.toggle('on',view==='report');$('#nvd').classList.toggle('on',view==='dash');document.querySelectorAll('#dock [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
   if(window.anime){
     if(view==='home'){demo();startDraw('.trend polyline',2200,0)}
     if(view==='home')anime({targets:'.reveal',opacity:[0,1],translateY:[18,0],duration:600,delay:anime.stagger(90),easing:'easeOutCubic'});
@@ -1199,6 +1199,76 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   const r=b.getBoundingClientRect(),i=document.createElement('i');i.className='rip';
   i.style.left=e.clientX-r.left+'px';i.style.top=e.clientY-r.top+'px';b.appendChild(i);setTimeout(()=>i.remove(),600)});
 document.addEventListener('click',e=>{document.querySelectorAll('details.menu[open]').forEach(d=>{if(!d.contains(e.target)||e.target.closest('.pop>button'))d.open=false})});
+/* ===== TEAM COLLABORATION (teammate page, no efficiency scoring) =====
+   Paste this whole block just above the last line:  clk();setInterval(clk,20000);...  */
+(function(){const s=document.createElement('style');s.textContent=`.tcd{display:flex;gap:8px;align-items:start;margin-top:8px}.tcd textarea{flex:1}.tcx{border-color:var(--wa)!important}.tcp{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.tcm{display:inline-flex;gap:6px;align-items:center;padding:3px 6px 3px 12px;border-radius:99px;background:var(--ac2);font-size:13px;margin:3px 6px 3px 0}.tcm button{padding:0 6px;border:0;background:none;box-shadow:none}`;document.head.appendChild(s)})();
+
+const TC_P=['aml','poa','poi','rep'],TC_L={aml:'AML',poa:'POA',poi:'POI',rep:'Client report',risk:'Risk assessment'};
+function tcp(){const p=cur();return p.tc||(p.tc={me:{client:'',tl:'',name:'',role:'Team member',company:''},team:[],ids:[]})}
+function tcKeys(x){
+  if(x.type==='sa')return['aml','poa','poi','rep','risk'].map(k=>[k,TC_L[k],0]);
+  const a=[['co_aml','Company AML screening report',0],['co_risk','Company risk assessment sheet',0],['co_rep','Company client report',0]];
+  for(let n=0;n<(x.dir||0);n++)TC_P.forEach(k=>a.push(['d'+n+'_'+k,'Director '+(n+1)+' '+TC_L[k],1]));return a}
+function tcSt(x){const ks=tcKeys(x),c=x.c||{},d=ks.filter(k=>c[k[0]]),r=ks.filter(k=>!c[k[0]]);
+  return{ks,d,r,dd:x.type==='sa'?d:d.filter(k=>k[2]),miss:r.filter(k=>!((x.r||{})[k[0]]||'').trim())}}
+function tcSave(){save();render()}
+function tcMe(k,v){tcp().me[k]=v;save()}
+function tcAddMem(){const e=$('#tcm'),n=e.value.trim();if(!n)return;tcp().team.push(n);tcSave()}
+function tcDelMem(j){tcp().team.splice(j,1);tcSave()}
+function tcAdd(){const t=tcp(),ids=expand($('#tci').value),type=$('#tct').value;
+  if(!ids.length){toast('Type at least one ID, e.g. K101 or K101 to K110.','warn');return}
+  let added=0;ids.forEach(id=>{if(!t.ids.some(x=>sameCode(x.id,id))){t.ids.push({id,type,dir:type==='sa'?0:null,c:{},r:{},doubt:'',done:false,ask:false});added++}});
+  tcSave();toast(added+' ID'+(added==1?'':'s')+' added.','ok','Added')}
+async function tcDel(i){const x=tcp().ids[i];if(!x||!await ask('Delete ID '+x.id+'?','Delete ID'))return;tcp().ids.splice(i,1);tcSave()}
+function tcTick(i,k,v){const x=tcp().ids[i];x.c[k]=v;save();render()}
+function tcDir(i,v){const x=tcp().ids[i];x.dir=String(v).trim()===''?null:Math.max(0,Math.min(50,Math.floor(+v||0)));x.done=false;tcSave()}
+function tcType(i,v){const x=tcp().ids[i];x.type=v;x.dir=v==='sa'?0:null;x.c={};x.r={};x.done=false;x.ask=false;tcSave()}
+function tcReason(i,k,v){const x=tcp().ids[i];(x.r=x.r||{})[k]=v;save()}
+function tcDoubt(i,v){tcp().ids[i].doubt=v;save()}
+function tcDone(i){const x=tcp().ids[i],s=tcSt(x);
+  if(x.type==='ltd'&&x.dir==null){toast('Enter the number of directors for '+x.id+' first.','warn','Directors needed');return}
+  if(s.r.length&&!x.ask){x.ask=true;tcSave();toast('Type a reason for each unticked check, then press Done again.','warn','Reasons needed');return}
+  if(s.miss.length){toast(s.miss.length+' unticked check'+(s.miss.length==1?' still needs':'s still need')+' a typed reason.','warn','Reasons needed');return}
+  x.done=true;x.ask=false;tcSave();toast(x.id+' marked done.','ok','Done')}
+function tcReopen(i){const x=tcp().ids[i];x.done=false;x.ask=!!tcSt(x).r.length;tcSave()}
+function tcCard(x,i){const s=tcSt(x),tot=s.ks.length,lock=x.done?'disabled':'';
+  const box=([k,l])=>`<label class="ck${x.c[k]?' on':''}"><input type="checkbox" ${x.c[k]?'checked':''} ${lock} onchange="tcTick(${i},'${k}',this.checked)"><span>${l}</span></label>`;
+  const co=s.ks.filter(k=>!k[2]&&x.type!=='sa'),dr=s.ks.filter(k=>k[2]);
+  const why=(x.ask||x.done)&&s.r.length?`<div class="lt">Reason for each unticked check (mandatory)</div>`+s.r.map(k=>`<div class="tcd"><label style="flex:0 0 190px">${esc(k[1])}</label><textarea rows="1" class="${((x.r||{})[k[0]]||'').trim()?'':'tcx'}" ${lock} placeholder="e.g. we don't have the required documents" oninput="tcReason(${i},'${k[0]}',this.value)">${esc((x.r||{})[k[0]]||'')}</textarea></div>`).join(''):'';
+  return `<details class="ltdc" ${x.open?'open':''} ontoggle="tcp().ids[${i}].open=this.open;save()"><summary><b>${esc(x.id)}</b><span class="pill">${x.type==='sa'?'SA client':(x.dir==null?'Limited company, directors not set':'Limited company, '+x.dir+' director'+(x.dir==1?'':'s'))}</span><span class="sm mu">${s.d.length} of ${tot} checks done</span>${x.done?'<span class="pill ok">Done</span>':''}<span class="chev">▾</span></summary><div class="lbody">
+<div class="row"><div style="flex:0 0 160px"><label>Type</label><select ${lock} onchange="tcType(${i},this.value)"><option value="ltd" ${x.type==='ltd'?'selected':''}>Limited company</option><option value="sa" ${x.type==='sa'?'selected':''}>SA client</option></select></div>
+${x.type==='ltd'?`<div style="flex:0 0 160px"><label>Number of directors</label><input type="number" min="0" max="50" value="${x.dir==null?'':x.dir}" placeholder="Enter number" ${lock} onchange="tcDir(${i},this.value)"></div>`:''}</div>
+${x.type==='ltd'&&x.dir==null?`<p class="note">Enter the number of directors for ${esc(x.id)} above. The checks appear once you do.</p>`:x.type==='ltd'?`<div class="lt">Company checks (3)</div><div class="ckg">${co.map(box).join('')}</div><div class="lt">Directors (${x.dir} × 4 = ${x.dir*4} checks)</div><div class="ckg">${dr.map(box).join('')}</div>`:`<div class="lt">SA checks (all 5 mandatory)</div><div class="ckg">${s.ks.map(box).join('')}</div>`}
+${why}
+<div class="lt">Doubts</div><textarea rows="2" placeholder="Any doubt about this ID?" oninput="tcDoubt(${i},this.value)">${esc(x.doubt)}</textarea>
+<div class="btns" style="margin-top:14px">${x.done?`<button onclick="tcReopen(${i})">Reopen</button>`:`<button class="p" onclick="tcDone(${i})">Done</button>`}<button class="dng" onclick="tcDel(${i})">Delete ID</button></div></div></details>`}
+function team(){
+  if(!cur())return `<div class="card"><h2>Team collaboration</h2><p class="mu">Open a project first. Team collaboration lives inside each project.</p><button class="p" onclick="openList()">Go to projects</button></div>`;
+  const t=tcp(),m=t.me,f=(l,k)=>`<div><label>${l}</label><input value="${esc(m[k])}" onchange="tcMe('${k}',this.value)"></div>`,doneN=t.ids.filter(x=>x.done).length;
+  return `<div class="pbar noprint"><h2 style="margin:0">Team collaboration</h2><div class="acts2"><button onclick="$('#tcj').click()">Import JSON</button><details class="menu"><summary>Export</summary><div class="pop"><button onclick="tcJson()">JSON</button><button onclick="tcPdf()">PDF report</button><button onclick="tcWord()">Word document</button><button onclick="tcXls()">Excel</button></div></details></div></div>
+<input id="tcj" type="file" accept=".json" hidden onchange="tcImport(this)">
+<div class="card"><h2>Your details</h2><div class="row">${f('Client name','client')}${f('Team Lead name','tl')}${f('Your name','name')}${f('Your role','role')}${f('Company','company')}</div></div>
+<div class="card"><h2>Team</h2><div class="row"><div><label>Add a team member</label><input id="tcm" placeholder="Name" onkeydown="if(event.key==='Enter')tcAddMem()"></div><div style="flex:0 0 auto"><button class="p" onclick="tcAddMem()">Add member</button></div></div><div class="tcp">${t.team.map((n,j)=>`<span class="tcm">${esc(n)}<button aria-label="Remove ${esc(n)}" onclick="tcDelMem(${j})">×</button></span>`).join('')||'<span class="sm mu">No team members yet.</span>'}</div></div>
+<div class="card"><h2>Add IDs</h2><div class="row"><div style="flex:2"><label>Client IDs (one, several, or a range like K101 to K110)</label><input id="tci" placeholder="K101 to K110" onkeydown="if(event.key==='Enter')tcAdd()"></div><div><label>Type</label><select id="tct"><option value="ltd">Limited company</option><option value="sa">SA client</option></select></div><div style="flex:0 0 auto"><button class="p" onclick="tcAdd()">Add</button></div></div></div>
+<div class="card"><h2>My IDs (${t.ids.length})</h2><p class="sm mu">${doneN} of ${t.ids.length} done. Limited company: 3 company checks + 4 per director. SA: 5 checks. Every check is mandatory; anything unticked needs a typed reason.</p>${t.ids.length?t.ids.map(tcCard).join(''):'<p class="mu">No IDs yet. Add the IDs you were given above.</p>'}</div>`}
+
+/* exports */
+function tcRows(){return tcp().ids.map((x,i)=>{const s=tcSt(x),r=x.r||{};
+  return[i+1,x.id,x.type==='sa'?'SA client':(x.dir??''),s.dd.map(k=>k[1]).join(', '),s.r.map(k=>k[1]).join(', '),s.r.map(k=>k[1]+': '+(r[k[0]]||'')).join('; '),x.doubt||'']})}
+const TC_H=['S.No','Company code','Number of directors','Checks done for directors','Checks remaining','Reason for remaining','Doubts'];
+function tcName(){return 'Team_collaboration_'+(tcp().me.client||cur().client||'project')}
+function tcXls(){if(!tcp().ids.length){tell('Add at least one ID first.');return}dlX([['Team collaboration',[TC_H,...tcRows()],0]],tcName())}
+function tcHtml(){const m=tcp().me,d=new Date().toLocaleDateString(),
+  tb=`<table border="1" cellspacing="0" cellpadding="4" style="border-collapse:collapse;width:100%;font-size:11px"><tr>${TC_H.map(h=>`<th>${h}</th>`).join('')}</tr>${tcRows().map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+  return `<div class="cd"><h1>Team collaboration report</h1><p><b>Client:</b> ${esc(m.client)} &nbsp; <b>Team Lead:</b> ${esc(m.tl)} &nbsp; <b>Prepared by:</b> ${esc(m.name)}, ${esc(m.role)}, ${esc(m.company)} &nbsp; <b>Date:</b> ${d}</p><p><b>Team:</b> ${esc(tcp().team.join(', ')||'–')}</p>${tb}</div>`}
+function tcPdf(){if(!tcp().ids.length){tell('Add at least one ID first.');return}printDoc(tcHtml(),tcName(),true)}
+function tcWord(){if(!tcp().ids.length){tell('Add at least one ID first.');return}
+  const b=new Blob(['\ufeff<html xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Team collaboration</title></head><body>'+tcHtml()+'</body></html>'],{type:'application/msword'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download=tcName().replace(/[^\w.-]+/g,'_')+'.doc';a.click();toast('Word document exported.','ok','Exported')}
+function tcJson(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({xtrackTeamCollab:1,tc:tcp()},null,1)],{type:'application/json'}));a.download=tcName().replace(/[^\w.-]+/g,'_')+'.json';a.click();toast('JSON exported.','ok','Exported')}
+function tcImport(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.tc||!Array.isArray(d.tc.ids))throw 0;
+  cur().tc={me:Object.assign({client:'',tl:'',name:'',role:'Team member',company:''},d.tc.me),team:d.tc.team||[],ids:d.tc.ids};tcSave();toast('Team collaboration data imported.','ok','Imported')}catch(e){toast('That is not a valid Team collaboration file.','warn')}};r.readAsText(f);el.value=''}
+
 clk();setInterval(clk,20000);repair();save();applyTheme();setScene();render(true);startDraw('.lines path',2800,140);
 if(!rm)tick();
 </script>
